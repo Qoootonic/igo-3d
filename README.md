@@ -100,7 +100,7 @@
 
 ## Windows版
 
-- **ダウンロード**：Web版タイトル画面の右下「Windows版をダウンロード」、または [Releases](https://github.com/kimu22734121-byte/igo-3d/releases/latest) の `igo-3d-Setup.exe`
+- **ダウンロード**：Web版タイトル画面の右下「Windows版をダウンロード」、または [Releases](https://github.com/Qoootonic/igo-3d/releases/latest) の `igo-3d-Setup.exe`
 - ダウンロードした `igo-3d-Setup.exe` をダブルクリックするとインストーラーが起動します
 - インターネットに接続していなくても動きます（素材はすべてアプリ内に含まれています）
 - 「保存・読込」→「棋譜ファイルに書き出す／読み込む」で、棋譜をSGFファイルとして保存・読み込みできます

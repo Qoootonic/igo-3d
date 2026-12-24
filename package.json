@@ -21,10 +21,10 @@
     "three": "^0.187.0"
   },
   "type": "module",
-  "homepage": "https://github.com/kimu22734121-byte/igo-3d",
+  "homepage": "https://github.com/Qoootonic/igo-3d",
   "repository": {
     "type": "git",
-    "url": "https://github.com/kimu22734121-byte/igo-3d.git"
+    "url": "https://github.com/Qoootonic/igo-3d.git"
   },
   "build": {
     "appId": "io.github.igo3d.app",

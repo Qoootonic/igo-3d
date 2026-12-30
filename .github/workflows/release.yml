@@ -43,4 +43,9 @@ jobs:
             igo-3d（囲碁・五目並べ）Windows版です。
             **igo-3d-Setup.exe** をダウンロードしてダブルクリックするとインストールできます。
             インターネットに接続していなくても遊べます。
-          files: release/igo-3d-Setup.exe
+            v1.1.1 以降をインストールしていれば、起動時に自動でこの版へ更新されます。
+          # latest.yml と .blockmap は自動アップデートが新しい版を見つけるのに使う
+          files: |
+            release/igo-3d-Setup.exe
+            release/igo-3d-Setup.exe.blockmap
+            release/latest.yml

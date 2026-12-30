@@ -112,11 +112,13 @@
 - 「保存・読込」→「棋譜ファイルに書き出す／読み込む」で、棋譜をSGFファイルとして保存・読み込みできます
 - アプリ内ではダウンロードボタンは表示されません
 - F11 で全画面表示
+- **自動アップデート**（v1.1.1 以降）：起動してしばらくすると新しい版があるか確認し、あれば裏でダウンロードします。準備ができると「今すぐ再起動／あとで」を聞いてきます。「あとで」を選ぶと、アプリを終了したときに更新されます。対局中の内容は自動保存されるので、更新しても続きから遊べます。インターネットにつながっていないときは確認しないで、そのまま遊べます
+  - v1.1.0 以前を使っている場合は、一度だけ手動で新しい `igo-3d-Setup.exe` をインストールしてください（上書きでOK）
 
 Web版とWindows版は同じコード（`dist/`）を使っています。Windows版は [Electron](https://www.electronjs.org/) でWeb版を包んだものです。
 
 ### インストーラーの作り方
-`v` で始まるタグ（例 `v1.0.1`）を push すると、GitHub Actions（`.github/workflows/release.yml`）がWindows上でインストーラーをビルドし、Releases に `igo-3d-Setup.exe` を置きます。Actions タブから手動実行もできます。
+`v` で始まるタグ（例 `v1.0.1`）を push すると、GitHub Actions（`.github/workflows/release.yml`）がWindows上でインストーラーをビルドし、Releases に `igo-3d-Setup.exe` と、自動アップデート用の `latest.yml`・`igo-3d-Setup.exe.blockmap` を置きます。自動アップデートは [electron-updater](https://www.electron.build/auto-update) で、Releases の最新版（latest）を見て更新します。新しい版を出すときは `package.json` の `version` を上げてください。Actions タブから手動実行もできます。
 
 手元のWindowsでビルドする場合：
 

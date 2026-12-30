@@ -145,6 +145,46 @@ export class FastBoard {
     return lib;
   }
 
+  // p に c が打つと自分の連がアタリ（呼吸点1つ）になるなら、その連の石数を返す（ならなければ 0）
+  selfAtariSize(p, c) {
+    const col = this.color, d = this.dirs, ch = this.chain;
+    let lib = -1;
+    for (let i = 0; i < 4; i++) {
+      const q = p + d[i];
+      if (col[q] === EMPTY) {
+        if (lib === -1) lib = q;
+        else if (lib !== q) return 0;
+      }
+    }
+    // 相手の石を取れるなら呼吸点が増えるのでアタリではない
+    for (let i = 0; i < 4; i++) {
+      const q = p + d[i];
+      if (col[q] === 3 - c && this.libs[ch[q]] === this._adjCount(p, ch[q])) return 0;
+    }
+    let size = 1;
+    const seen = [];
+    for (let i = 0; i < 4; i++) {
+      const q = p + d[i];
+      if (col[q] !== c) continue;
+      const r = ch[q];
+      if (seen.includes(r)) continue;
+      seen.push(r);
+      size += this.stonesN[r];
+      let s = r;
+      do {
+        for (let k = 0; k < 4; k++) {
+          const n = s + d[k];
+          if (col[n] === EMPTY && n !== p) {
+            if (lib === -1) lib = n;
+            else if (lib !== n) return 0;
+          }
+        }
+        s = this.next[s];
+      } while (s !== r);
+    }
+    return size;
+  }
+
   place(p, c) {
     const col = this.color, ch = this.chain, d = this.dirs, nx = this.next, libs = this.libs;
     const opp = 3 - c;

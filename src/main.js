@@ -400,6 +400,7 @@ async function maybeCpu() {
   S.thinking = false;
   $('.thinking').classList.add('hidden');
   if (res.resign) {
+    toast('CPUが投了しました', 2500);
     endGame({ winner: S.rec.userColor, reason: 'resign', resignBy: 3 - S.rec.userColor });
     return;
   }
@@ -421,7 +422,10 @@ function onGomokuEnd() {
 function resultText(result) {
   const cn = (c) => (c === 1 ? '黒' : '白');
   if (!result) return '';
-  if (result.reason === 'resign') return `${cn(result.winner)}の中押し勝ち`;
+  if (result.reason === 'resign') {
+    const who = result.resignBy === S.rec?.userColor ? 'あなた' : 'CPU';
+    return S.rec?.kind === 'gomoku' ? `${cn(result.winner)}の勝ち（${who}が投了）` : `${cn(result.winner)}の中押し勝ち（${who}が投了）`;
+  }
   if (result.reason === 'five') return `${cn(result.winner)}の勝ち（五目）`;
   if (result.reason === 'full') return '引き分け';
   if (result.reason === 'score') {

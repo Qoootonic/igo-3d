@@ -1,15 +1,15 @@
-// 囲碁CPU：入門〜達人の5段階
-//  入門: ほぼランダム（取れる石は取る）
-//  初級: 1手読みのヒューリスティック
-//  中級〜達人: RAVE付きモンテカルロ木探索（時間とプレイアウト数が段階で増える）
+// 囲碁CPU：入門〜鬼級の6段階（すべて RAVE 付きモンテカルロ木探索。考える時間とプレイアウト数が段階で増える）
+//  プレイアウトでは、直前の手の周りの取り・逃げを優先し、自分からアタリになる手を避ける。
+//  勝ち負けに加えて目数の差も少しだけ評価に入れ、勝勢でも取れる石は取る・損な手を打たないようにしている。
 import { FastBoard, EMPTY, BLACK, WHITE, EDGE } from './fastboard.js';
 
 export const GO_LEVELS = [
-  { name: '入門', kind: 'random' },
-  { name: '初級', kind: 'heuristic' },
-  { name: '中級', kind: 'mcts', time: 1200, playouts: 2500 },
-  { name: '上級', kind: 'mcts', time: 3000, playouts: 9000 },
-  { name: '達人', kind: 'mcts', time: 6000, playouts: 30000 },
+  { name: '入門', kind: 'mcts', time: 1200, playouts: 2500 },
+  { name: '初級', kind: 'mcts', time: 3000, playouts: 9000 },
+  { name: '中級', kind: 'mcts', time: 5000, playouts: 20000 },
+  { name: '上級', kind: 'mcts', time: 8000, playouts: 40000 },
+  { name: '達人', kind: 'mcts', time: 12000, playouts: 70000 },
+  { name: '鬼級', kind: 'mcts', time: 20000, playouts: 150000 },
 ];
 
 const rnd = (n) => (Math.random() * n) | 0;
@@ -48,13 +48,20 @@ function playout(fb, toPlay, komi, amaf, ownership, maxMoves) {
       const n = fb.emptyCount;
       if (n > 0) {
         const start = rnd(n);
+        let fallback = -1;
         for (let k = 0; k < n; k++) {
           const p = fb.empties[(start + k) % n];
-          if (!fb.isEyeish(p, c) && fb.legal(p, c)) {
-            move = p;
-            break;
+          if (fb.isEyeish(p, c) || !fb.legal(p, c)) continue;
+          // 自分からアタリになる手はほとんど打たない（1子の捨て石は半分くらい許す）
+          const sa = fb.selfAtariSize(p, c);
+          if (sa && Math.random() < (sa >= 2 ? 0.95 : 0.5)) {
+            if (fallback < 0) fallback = p;
+            continue;
           }
+          move = p;
+          break;
         }
+        if (move < 0) move = fallback;
       }
     }
     if (move < 0) {
@@ -295,6 +302,7 @@ export async function mctsSearch(game, { time = 1500, playouts = 3000, onProgres
   let t = start;
   let done = 0;
   const maxMoves = size * size * 2;
+  const marginScale = size * 0.6;
   while (done < playouts && performance.now() - start < time) {
     for (let b = 0; b < 16; b++) {
       fb.copyFrom(base);
@@ -318,18 +326,20 @@ export async function mctsSearch(game, { time = 1500, playouts = 3000, onProgres
         expand(node, fb, game, c, moveNo + depth, null, false);
       }
       const score = playout(fb, c, game.komi, amaf, null, maxMoves);
-      const winner = score > 0 ? BLACK : WHITE;
+      // 黒から見た評価：勝ち負け（0.9）＋目数の差（0.1）
+      const vb = (score > 0 ? 0.9 : 0) + 0.1 * (0.5 + 0.5 * Math.tanh(score / marginScale));
       for (let i = 0; i < path.length; i++) {
         const nd = path[i];
         nd.N++;
-        if (nd.color === winner) nd.W++;
+        nd.W += nd.color === BLACK ? vb : 1 - vb;
         if (nd.children) {
           // AMAF: このノードの手番の色が後で打った手
           const cc = 3 - nd.color;
+          const v = cc === BLACK ? vb : 1 - vb;
           for (const ch of nd.children) {
             if (amaf[ch.move] === cc) {
               ch.aN++;
-              if (cc === winner) ch.aW++;
+              ch.aW += v;
             }
           }
         }
@@ -348,31 +358,8 @@ export async function mctsSearch(game, { time = 1500, playouts = 3000, onProgres
   return { move: fb.fromFast(best.move), winrate: best.W / best.N, ranked, playouts: done, ownership };
 }
 
-// 入門：ほぼランダム
-function randomMove(game) {
-  const fb = new FastBoard(game.size);
-  fb.loadFrom(game.board, game.ko);
-  const c = game.toPlay;
-  const cands = candidateMoves(fb, game, c, null);
-  if (!cands.length) return -1;
-  // 取れる石があれば半分の確率で取る
-  if (Math.random() < 0.6) {
-    for (const p of cands) {
-      const q = fb.toFast(p);
-      for (const dd of fb.dirs) {
-        const n = q + dd;
-        if (fb.color[n] === 3 - c && fb.inAtari(fb.chain[n]) === q) return p;
-      }
-    }
-  }
-  // 1線・2線は序盤になるべく避ける
-  const moveNo = game.moves.length;
-  const good = cands.filter((p) => moveNo > game.size * 2 || lineOf(game.size, p) >= 3);
-  const list = good.length ? good : cands;
-  return list[rnd(list.length)];
-}
-
-function heuristicMove(game, ownership) {
+// 1手読みの評価だけで選ぶ（テストや軽い判断用）
+export function heuristicMove(game, ownership = null) {
   const fb = new FastBoard(game.size);
   fb.loadFrom(game.board, game.ko);
   const c = game.toPlay;
@@ -391,7 +378,7 @@ function heuristicMove(game, ownership) {
 }
 
 // CPU の着手を決める。{move:-1} はパス、{resign:true} は投了
-export async function chooseGoMove(game, level, onProgress) {
+export async function chooseGoMove(game, level, onProgress, { timeScale = 1 } = {}) {
   const L = GO_LEVELS[level] || GO_LEVELS[0];
   const c = game.toPlay;
   const last = game.moves[game.moves.length - 1];
@@ -413,21 +400,42 @@ export async function chooseGoMove(game, level, onProgress) {
     if (oppPassed && (myLead > 0 || open <= 2)) return { move: -1 };
   }
 
-  if (L.kind === 'random') {
-    await new Promise((r) => setTimeout(r, 350));
-    return { move: randomMove(game) };
+  // 投了の判断に使う形勢（序盤を過ぎたら毎手みる）
+  const canResign = game.moves.length >= size * size * 0.2;
+  let myLead = 0;
+  if (canResign) {
+    if (!ownership) ownership = (await estimate(game, size <= 9 ? 200 : 120)).ownership;
+    const j = japaneseEstimate(game, ownership);
+    myLead = c === BLACK ? j.diff : -j.diff;
   }
-  if (L.kind === 'heuristic') {
-    await new Promise((r) => setTimeout(r, 450));
-    return { move: heuristicMove(game, ownership) };
-  }
+  const T = RESIGN_MARGIN[size] || size; // これ以上の差で負けていたら「ここまで」とみなす目数
+
   // 盤が小さいほどプレイアウトが速いので、時間は同じでも回数で上限
-  const res = await mctsSearch(game, { time: L.time, playouts: L.playouts, onProgress });
-  if (game.moves.length > size * size * 0.5 && res.winrate < 0.04 && level >= 2) return { resign: true };
+  const res = await mctsSearch(game, { time: L.time * timeScale, playouts: Math.ceil(L.playouts * timeScale), onProgress });
+  // 勝つ見込み（評価値から目数分を除いたおおよその勝率）
+  const winChance = Math.max(0, (res.winrate - 0.05) / 0.9);
+  if (canResign && lowStreak(game, winChance < 0.03 || (winChance < 0.15 && myLead < -T))) return { resign: true };
   return { move: res.move, winrate: res.winrate };
 }
 
+// 盤の大きさごとの「もう逆転は難しい」差（目）
+const RESIGN_MARGIN = { 9: 8, 13: 12, 15: 15, 19: 20 };
+
+// 2回続けて（自分の手番2回分）負けと判断したら投了する。1回だけの読み違いでは投了しない
+let resignMemo = { key: '', at: -10 };
+function lowStreak(game, low) {
+  const key = `${game.size}:${game.moves.slice(0, 8).map((m) => m.point).join(',')}`;
+  const n = game.moves.length;
+  if (!low) {
+    if (resignMemo.key === key) resignMemo.at = -10;
+    return false;
+  }
+  const streak = resignMemo.key === key && resignMemo.at === n - 2;
+  resignMemo = { key, at: n };
+  return streak;
+}
+
 export async function goHint(game) {
-  const res = await mctsSearch(game, { time: 1500, playouts: 4000 });
+  const res = await mctsSearch(game, { time: 2500, playouts: 9000 });
   return res;
 }

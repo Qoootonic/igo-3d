@@ -1,5 +1,6 @@
 // Windows版（Electron）のメインプロセス。
 // Web版と同じ dist/ を読み込む（ネット接続なしで動作）。
+// 起動時に GitHub Releases の新しい版を確認し、あれば裏でダウンロードして更新する（自動アップデート）。
 const { app, BrowserWindow, ipcMain, dialog, shell, Menu } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs/promises');
@@ -84,5 +85,45 @@ app.on('second-instance', () => {
     win.focus();
   }
 });
-app.whenReady().then(createWindow);
+// ---------------- 自動アップデート ----------------
+// インストールした版だけで動かす。ネットにつながっていないときは何もしない（そのまま遊べる）
+function setupAutoUpdate() {
+  if (!app.isPackaged) return;
+  let autoUpdater;
+  try {
+    ({ autoUpdater } = require('electron-updater'));
+  } catch {
+    return;
+  }
+  autoUpdater.autoDownload = true; // 新しい版があれば裏でダウンロード
+  autoUpdater.autoInstallOnAppQuit = true; // 「あとで」を選んでも、終了時に入れ替える
+  autoUpdater.on('error', () => {}); // オフラインなどの失敗は気にしない
+  autoUpdater.on('update-downloaded', async (info) => {
+    if (!win) return;
+    const r = await dialog.showMessageBox(win, {
+      type: 'info',
+      title: 'アップデート',
+      message: `新しい版（v${info.version}）の準備ができました。`,
+      detail: '今すぐ再起動して更新しますか？\n「あとで」を選ぶと、アプリを終了したときに更新されます。\n対局中の内容は自動保存されています。',
+      buttons: ['今すぐ再起動', 'あとで'],
+      defaultId: 0,
+      cancelId: 1,
+    });
+    if (r.response === 0) {
+      // 自動保存を確実に書き出してから入れ替える
+      try {
+        await win.webContents.executeJavaScript('window.__igoFlushSave && window.__igoFlushSave()');
+      } catch {}
+      autoUpdater.quitAndInstall(true, true);
+    }
+  });
+  const check = () => autoUpdater.checkForUpdates().catch(() => {});
+  setTimeout(check, 5000); // 起動直後の表示を邪魔しないよう少し待つ
+  setInterval(check, 6 * 60 * 60 * 1000); // つけっぱなしでも6時間ごとに確認
+}
+
+app.whenReady().then(() => {
+  createWindow();
+  setupAutoUpdate();
+});
 app.on('window-all-closed', () => app.quit());

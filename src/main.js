@@ -1111,6 +1111,7 @@ function boot() {
   setInterval(tick, 250);
   window.addEventListener('resize', layoutReserve);
   window.addEventListener('beforeunload', () => saveAuto());
+  window.__igoFlushSave = () => saveAuto(); // Windows版の自動アップデート前に呼ばれる
   document.addEventListener('visibilitychange', () => document.hidden && saveAuto());
 
   // 自動保存の続きがあれば確認
